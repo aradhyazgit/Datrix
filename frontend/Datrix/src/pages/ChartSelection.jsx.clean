@@ -1,0 +1,172 @@
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, Title, Tooltip as ChartTooltip, Legend, ArcElement, PointElement, LineElement } from 'chart.js';
+import { Bar, Pie, Scatter, Line } from 'react-chartjs-2';
+import Plotly from 'plotly.js-dist-min';
+import createPlotlyComponent from 'react-plotly.js/factory';
+const Plot = createPlotlyComponent(Plotly);
+import Dropzone from 'react-dropzone';
+import * as XLSX from 'xlsx';
+
+// Chart types
+export const CHART_TYPES = {
+  PIE: 'pie',
+  BAR: 'bar',
+  LINE: 'line',
+  SCATTER: 'scatter',
+  BUBBLE: 'bubble',
+  SURFACE: 'surface'
+};
+
+// Register ChartJS components
+ChartJS.register(CategoryScale, LinearScale, BarElement, Title, ChartTooltip, Legend, ArcElement);
+
+// Import chart components
+import 'chart.js/auto';
+
+const ChartSelection = () => {
+  const [datasets, setDatasets] = useState([]);
+  const [selectedDataset, setSelectedDataset] = useState('');
+  const [chartData, setChartData] = useState([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [xAxis, setXAxis] = useState('');
+  const [yAxis, setYAxis] = useState('');
+  const [availableColumns, setAvailableColumns] = useState([]);
+  const [chartType, setChartType] = useState(CHART_TYPES.PIE);
+  const [uploadedFile, setUploadedFile] = useState(null);
+  const [showFileUpload, setShowFileUpload] = useState(false);
+  const [plotlyData, setPlotlyData] = useState(null);
+  const navigate = useNavigate();
+  const chartRef = useRef(null);
+
+  // Handle file upload
+  const handleFileUpload = useCallback((acceptedFiles) => {
+    const file = acceptedFiles[0];
+    if (!file) return;
+
+    setUploadedFile(file);
+    setShowFileUpload(false);
+    
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const data = new Uint8Array(e.target.result);
+        const workbook = XLSX.read(data, { type: 'array' });
+        const firstSheet = workbook.SheetNames[0];
+        const excelData = XLSX.utils.sheet_to_json(workbook.Sheets[firstSheet]);
+        
+        // Process the data as needed
+        if (excelData.length > 0) {
+          setChartData(excelData);
+          setAvailableColumns(Object.keys(excelData[0]));
+        }
+      } catch (error) {
+        console.error('Error processing file:', error);
+        setError('Error processing file. Please make sure it is a valid Excel file.');
+      }
+    };
+    
+    reader.readAsArrayBuffer(file);
+  }, []);
+
+  // Rest of your component code...
+  // [Previous component code continues here...]
+
+  return (
+    <div className="chart-selection">
+      <div className="controls">
+        <div className="form-group">
+          <label>Chart Type:</label>
+          <select 
+            value={chartType} 
+            onChange={(e) => setChartType(e.target.value)}
+            className="form-control"
+          >
+            {Object.entries(CHART_TYPES).map(([key, value]) => (
+              <option key={key} value={value}>
+                {value.toUpperCase()}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="form-group">
+          <label>X-Axis:</label>
+          <select 
+            value={xAxis} 
+            onChange={(e) => setXAxis(e.target.value)}
+            className="form-control"
+          >
+            <option value="">Select X-Axis</option>
+            {availableColumns.map((col) => (
+              <option key={`x-${col}`} value={col}>
+                {col}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="form-group">
+          <label>Y-Axis:</label>
+          <select 
+            value={yAxis} 
+            onChange={(e) => setYAxis(e.target.value)}
+            className="form-control"
+          >
+            <option value="">Select Y-Axis</option>
+            {availableColumns.map((col) => (
+              <option key={`y-${col}`} value={col}>
+                {col}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="form-group">
+          <button 
+            onClick={() => setShowFileUpload(!showFileUpload)}
+            className="btn btn-primary"
+          >
+            {showFileUpload ? 'Cancel Upload' : 'Upload Excel File'}
+          </button>
+          
+          {showFileUpload && (
+            <Dropzone
+              onDrop={handleFileUpload}
+              accept={
+                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel'
+              }
+              maxFiles={1}
+            >
+              {({ getRootProps, getInputProps }) => (
+                <div {...getRootProps()} className="dropzone">
+                  <input {...getInputProps()} />
+                  <p>Drag 'n' drop an Excel file here, or click to select</p>
+                </div>
+              )}
+            </Dropzone>
+          )}
+        </div>
+      </div>
+
+      <div className="chart-container">
+        {isLoading ? (
+          <div>Loading chart data...</div>
+        ) : error ? (
+          <div className="error">{error}</div>
+        ) : chartData.length > 0 && xAxis && yAxis ? (
+          <div className="chart-wrapper">
+            {renderChart()}
+          </div>
+        ) : (
+          <div className="no-data">
+            {uploadedFile ? 'Please select X and Y axes' : 'Upload an Excel file to get started'}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default ChartSelection;

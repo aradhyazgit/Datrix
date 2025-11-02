@@ -1,77 +1,77 @@
-require ("dotenv").config();
+require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
 const path = require("path");
 const mongoose = require("mongoose");
 const connectDB = require("./config/db.js");
 
+// Import routes
 const authRoutes = require("./routes/authRoutes.js");
 const userRoutes = require("./routes/userRoutes.js");
+const dataRoutes = require("./routes/dataRoutes.js");
 
 const app = express();
- 
-console.log("✅ Server starting...");
+const PORT = process.env.PORT || 8000;
 
+// Basic middleware
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+// CORS configuration
+app.use(cors({
+    origin: process.env.CLIENT_URL || "*",
+    methods: ["GET", "POST", "PUT", "DELETE"],
+    allowedHeaders: ["Content-Type", "Authorization"]
+}));
+
+// Static files
 app.use("/uploads", express.static("uploads"));
 
+// Test route
+app.get('/test', (req, res) => {
+    console.log('Test route hit!');
+    res.json({ message: 'Main server test route is working!' });
+});
 
-//middleware to handle cors
-app.use(cors(
-    {
-        origin: process.env.CLIENT_URL || "*",
-        methods: ["GET", "POST", "PUT", "DELETE"],
-        allowedHeaders: ["Content-Type", "Authorization"]
-    }
-));
+// Log all requests
+app.use((req, res, next) => {
+    console.log(`[${new Date().toISOString()}] ${req.method} ${req.url}`);
+    next();
+});
 
-//Connect DB
+// Connect to database
 connectDB();
 
-//middleware
-app.use(express.json());
+// API Routes
+app.use("/api/auth", authRoutes);
+app.use("/api/users", userRoutes);
 
+// Mount data routes
+app.use("/api/data", dataRoutes);
 
-console.log("PORT:", process.env.PORT);
-console.log("MONGO_URI:", process.env.MONGO_URI ? "Loaded" : "Not Loaded");
-console.log("JWT_SECRET:", process.env.JWT_SECRET ? "Loaded" : "Not Loaded");
-console.log("ADMIN_INVITE_TOKEN:", process.env.ADMIN_INVITE_TOKEN ? "Loaded" : "Not Loaded");
-
-
-app.use((req, res, next) => {
-    console.log("➡️ Incoming request");
-    console.log("Method:", req.method);
-    console.log("URL:", req.url);
-    console.log("Headers:", req.headers);
-    console.log("Body:", req.body);
-    next();
-});
-
+// Error handling middleware
 app.use((err, req, res, next) => {
-    console.error("Unhandled error:", err.stack);
-    res.status(500).json({ message: "Internal Server Error", error: err.message });
+    console.error('Error:', err.stack);
+    res.status(500).json({
+        error: 'Something went wrong!',
+        message: err.message
+    });
 });
 
-
-//Routes
-// app.use("/api/auth", require("./routes/authRoutes"));
-app.use("/api/auth", authRoutes); 
-
-app.use("/api/users", require("./routes/userRoutes"));
-
-// app.use("/api/tasks", require("./routes/taskRoutes"));
-// app.use("/api/reports", require("./routes/reportRoutes"));
-
-
-// Error handler for invalid JSON
-app.use((err, req, res, next) => {
-    if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
-        return res.status(400).json({ message: "Invalid JSON" });
-    }
-    next();
+// Start server
+const server = app.listen(PORT, '0.0.0.0', () => {
+    console.log(`\n=== Server Info ===`);
+    console.log(`Server is running on http://localhost:${PORT}`);
+    console.log(`Environment: ${process.env.NODE_ENV || 'development'}`);
+    console.log(`=== Available Routes ===`);
+    console.log(`- GET  /test`);
+    console.log(`- GET  /api/data/test`);
+    console.log(`- POST /api/data/upload`);
+    console.log(`======================\n`);
 });
 
-//Start server
-const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => {
-        console.log(`Server is running on port ${PORT}`);
-}); 
+// Handle unhandled promise rejections
+process.on('unhandledRejection', (err) => {
+    console.error('Unhandled Rejection:', err);
+    server.close(() => process.exit(1));
+});

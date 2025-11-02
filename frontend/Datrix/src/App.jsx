@@ -49,13 +49,12 @@ const App = () => {
       <Route path="/login" element={<Login />} />
       <Route path="/signup" element={<SignUp />} />
       
-      {/* Protected Routes */}
       <Route path="/" element={
         <PrivateRoute>
           <AppLayout />
         </PrivateRoute>
       }>
-        <Route index element={<Navigate to="dashboard" replace />} />
+        <Route index element={<Dashboard />} />
         <Route path="dashboard" element={<Dashboard />} />
         <Route path="upload" element={<UploadData />} />
         <Route path="charts" element={<ChartSelection />} />
